@@ -1,0 +1,628 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>연금술 조합 게임 데모</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #1a1410;
+    font-family: -apple-system, "Malgun Gothic", sans-serif;
+    padding: 30px 10px;
+  }
+  .note {
+    max-width: 600px;
+    margin: 0 auto 20px;
+    padding: 0 10px;
+    font-size: 13px;
+    color: #a89a8a;
+    line-height: 1.6;
+    text-align: center;
+  }
+
+  /* --- 게임 영역 (실제 사이트에선 .game-alchemy 하나로 스코프됨) --- */
+  .game-alchemy {
+    max-width: 720px;
+    margin: 0 auto;
+    color: #f0e6d8;
+  }
+  .game-alchemy h1 {
+    text-align: center;
+    font-size: 22px;
+    color: #e8c07a;
+    margin-bottom: 20px;
+  }
+
+  /* --- 씬(scene): 방 배경 하나에 항아리+선반+아이콘을 절대좌표로 배치 --- */
+  .scene {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 611 / 403; /* 참고 이미지 비율 */
+    background: #4a4560; /* 나중에 배경 이미지로 교체: background-image 사용 */
+    border: 3px solid #0c0a14;
+    border-radius: 10px;
+    overflow: hidden;
+  }
+
+  .top-icons {
+    position: absolute;
+    top: 3%;
+    left: 3%;
+    display: flex;
+    gap: 6px;
+    z-index: 5;
+  }
+  .icon-btn {
+    width: clamp(22px, 5vw, 30px);
+    height: clamp(22px, 5vw, 30px);
+    border: none;
+    border-radius: 6px;
+    cursor: pointer;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(11px, 2.4vw, 14px);
+    font-weight: 700;
+  }
+  .swatch-btn { background: #8a5a3a; } /* 예시용 자리(인벤토리 등으로 나중에 활용 가능) */
+  .book-icon-btn {
+    position: relative;
+    background: rgba(255,255,255,0.9);
+    color: #2a1e14;
+    border-radius: 50%;
+  }
+  .book-badge {
+    position: absolute;
+    bottom: -8px;
+    right: -10px;
+    background: #e8c07a;
+    color: #2a1e14;
+    font-size: 9px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 8px;
+    white-space: nowrap;
+  }
+
+  /* 뒤쪽 벽 아치 장식 (장식용, 나중에 배경 이미지에 포함시켜도 됨) */
+  .alcove {
+    position: absolute;
+    top: 5%;
+    left: 38%;
+    width: 17%;
+    height: 32%;
+    background: rgba(20, 10, 35, 0.55);
+    border-radius: 50% 50% 4px 4px / 65% 65% 4px 4px;
+  }
+
+  /* 왼쪽 아래: 항아리 + 받침대 */
+  .cauldron-stand {
+    position: absolute;
+    left: 9%;
+    bottom: 6%;
+    width: 34%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+  .pedestal {
+    width: 88%;
+    height: 9%;
+    background: #6b4a2a;
+    border-radius: 2px;
+  }
+  .cauldron {
+    position: relative;
+    width: 100%;
+    aspect-ratio: 1 / 0.82;
+    background: radial-gradient(circle at 50% 25%, #2c2a30, #0c0c10 72%);
+    border-radius: 50% 50% 46% 46% / 62% 62% 40% 40%;
+    transition: box-shadow 0.2s;
+  }
+  .cauldron.drag-over {
+    box-shadow: 0 0 0 4px rgba(232, 192, 122, 0.45);
+  }
+  .cauldron-brew {
+    position: absolute;
+    top: 6%;
+    left: 16%;
+    right: 16%;
+    height: 26%;
+    background: radial-gradient(circle at 38% 30%, #c8ff8a, #5adf7a 55%, #2a8a45 100%);
+    border-radius: 50%;
+  }
+  .cauldron-slots {
+    position: absolute;
+    top: 10%;
+    left: 50%;
+    transform: translateX(-50%);
+    display: flex;
+    gap: 6%;
+    z-index: 3;
+  }
+  .slot {
+    width: clamp(16px, 4.2vw, 26px);
+    height: clamp(16px, 4.2vw, 26px);
+    border: 2px dashed rgba(255,255,255,0.4);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(11px, 3vw, 16px);
+    cursor: pointer;
+    background: rgba(0,0,0,0.25);
+  }
+  .slot.filled {
+    border-style: solid;
+    border-color: #e8c07a;
+    background: rgba(232, 192, 122, 0.18);
+  }
+
+  /* 오른쪽: 재료 격자 선반 */
+  .shelf-grid {
+    position: absolute;
+    top: 4%;
+    right: 5%;
+    width: 34%;
+    height: 78%;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(2, 1fr);
+    gap: 6%;
+    background: rgba(15, 10, 30, 0.35);
+    border-radius: 6px;
+    padding: 5%;
+  }
+  .ingredient {
+    background: rgba(10, 8, 24, 0.55);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: clamp(18px, 4.5vw, 28px);
+    cursor: grab;
+    user-select: none;
+  }
+  .ingredient:hover { background: rgba(45, 35, 65, 0.65); }
+  .ingredient:active { cursor: grabbing; }
+  .ingredient.dragging { opacity: 0.4; }
+  .ingredient-icon { pointer-events: none; }
+
+  /* 오른쪽 끝 얇은 세로 바 (장식 / 추후 "재료 더보기" 스크롤용으로 확장 가능) */
+  .side-bar {
+    position: absolute;
+    top: 6%;
+    bottom: 6%;
+    right: 1.2%;
+    width: 2.6%;
+    background: rgba(255,255,255,0.08);
+    border-radius: 6px;
+  }
+  .side-bar-handle {
+    position: absolute;
+    left: 50%;
+    top: 32%;
+    transform: translateX(-50%);
+    width: 70%;
+    aspect-ratio: 1 / 1.7;
+    background: #b39ddb;
+    border-radius: 50%;
+  }
+
+  /* 씬 아래: 기능 버튼(조합하기)과 결과창 — 이미지엔 없지만 실제 기능이라 아래에 배치 */
+  .hud {
+    margin-top: 16px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .combine-btn {
+    background: #e8c07a;
+    color: #2a1e14;
+    border: none;
+    padding: 10px 22px;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .combine-btn:hover { background: #f0d090; }
+  .combine-btn:disabled {
+    background: #4a4034;
+    color: #8a8070;
+    cursor: not-allowed;
+  }
+
+  .result-box {
+    margin-top: 16px;
+    min-height: 60px;
+    width: 100%;
+    max-width: 420px;
+    text-align: center;
+    padding: 10px;
+    border-radius: 10px;
+    background: rgba(255,255,255,0.03);
+    font-size: 13px;
+    line-height: 1.6;
+  }
+  .result-box .result-icon { font-size: 28px; display: block; margin-bottom: 4px; }
+  .result-box .result-name { font-weight: 700; color: #e8c07a; }
+  .result-box.fail .result-name { color: #c07a7a; }
+
+  .alchemy-controls {
+    margin-top: 20px;
+    text-align: center;
+    font-size: 12px;
+    color: #8a7a68;
+    line-height: 1.8;
+  }
+
+  .book-overlay {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 200;
+    padding: 20px;
+  }
+  .book-overlay.open { display: flex; }
+
+  .recipe-book {
+    background: #241a12;
+    border: 4px solid #5a4632;
+    border-radius: 14px;
+    max-width: 480px;
+    width: 100%;
+    max-height: 80vh;
+    overflow-y: auto;
+    padding: 18px;
+    color: #f0e6d8;
+  }
+  .book-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 4px;
+  }
+  .book-header h2 { margin: 0; font-size: 16px; color: #e8c07a; }
+  .book-close {
+    background: none;
+    border: none;
+    color: #f0e6d8;
+    font-size: 18px;
+    cursor: pointer;
+  }
+  .book-progress {
+    font-size: 12px;
+    color: #a89a8a;
+    margin-bottom: 14px;
+  }
+  .book-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+    gap: 10px;
+  }
+  .book-entry {
+    background: #33261a;
+    border: 1px solid #4a3a28;
+    border-radius: 10px;
+    padding: 10px;
+    text-align: center;
+  }
+  .book-entry .book-icon { font-size: 26px; display: block; margin-bottom: 4px; }
+  .book-entry .book-name { font-size: 12px; font-weight: 700; color: #e8d8c0; }
+  .book-entry .book-desc { font-size: 10px; color: #a89a8a; margin-top: 3px; line-height: 1.4; }
+  .book-entry.locked {
+    opacity: 0.55;
+  }
+  .book-entry.locked .book-icon { filter: grayscale(1); }
+  .book-entry.locked .book-name { color: #7a6a58; }
+
+  .game-alchemy { padding: 0 4px; }
+</style>
+</head>
+<body>
+
+<p class="note">재료를 항아리 위 슬롯으로 <strong>드래그</strong>하거나, <strong>클릭/탭</strong>해서 넣어보세요 (모바일 대응). 슬롯에 있는 재료를 다시 클릭하면 빼낼 수 있어요. 2개를 채우고 "조합하기"를 눌러보세요.</p>
+
+<div class="game-alchemy">
+  <h1>🧪 연금술 공방</h1>
+
+  <div class="scene">
+    <div class="top-icons">
+      <button class="icon-btn swatch-btn" aria-hidden="true" tabindex="-1"></button>
+      <button class="icon-btn book-icon-btn" id="book-open-btn" aria-label="도감 열기">
+        ?
+        <span class="book-badge" id="book-count-inline">0/6</span>
+      </button>
+    </div>
+
+    <div class="alcove"></div>
+
+    <div class="cauldron-stand">
+      <div class="cauldron" id="cauldron">
+        <div class="cauldron-brew"></div>
+        <div class="cauldron-slots" id="cauldron-slots">
+          <div class="slot" data-slot="0"></div>
+          <div class="slot" data-slot="1"></div>
+          <div class="slot" data-slot="2"></div>
+        </div>
+      </div>
+      <div class="pedestal"></div>
+    </div>
+
+    <div class="shelf-grid" id="shelf">
+      <div class="ingredient" draggable="true" data-id="herb" tabindex="0" aria-label="허브">
+        <span class="ingredient-icon">🌿</span>
+      </div>
+      <div class="ingredient" draggable="true" data-id="water" tabindex="0" aria-label="물">
+        <span class="ingredient-icon">💧</span>
+      </div>
+      <div class="ingredient" draggable="true" data-id="fire" tabindex="0" aria-label="불꽃">
+        <span class="ingredient-icon">🔥</span>
+      </div>
+      <div class="ingredient" draggable="true" data-id="mushroom" tabindex="0" aria-label="버섯">
+        <span class="ingredient-icon">🍄</span>
+      </div>
+      <div class="ingredient" draggable="true" data-id="bone" tabindex="0" aria-label="뼛가루">
+        <span class="ingredient-icon">🦴</span>
+      </div>
+      <div class="ingredient" draggable="true" data-id="stardust" tabindex="0" aria-label="별가루">
+        <span class="ingredient-icon">✨</span>
+      </div>
+    </div>
+
+    <div class="side-bar"><div class="side-bar-handle"></div></div>
+  </div>
+
+  <div class="hud">
+    <button class="combine-btn" id="combine-btn" disabled>조합하기</button>
+    <div class="result-box" id="result-box">재료를 넣고 조합해보세요</div>
+  </div>
+
+  <div class="alchemy-controls">재료를 항아리로 드래그하거나 클릭해서 넣어보세요 · 최대 3개 · 왼쪽 위 "?" 버튼으로 도감 확인</div>
+
+  <div class="book-overlay" id="book-overlay">
+    <div class="recipe-book" id="recipe-book">
+      <div class="book-header">
+        <h2>📖 연금술 도감</h2>
+        <button class="book-close" id="book-close-btn" aria-label="닫기">✕</button>
+      </div>
+      <div class="book-progress" id="book-progress">0 / 6 발견</div>
+      <div class="book-grid" id="book-grid"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+window.Games = window.Games || {};
+
+window.Games.alchemy = (function () {
+  // 재료 정보 (나중에 icon 자리를 이미지 경로로 바꾸면 됨)
+  const INGREDIENTS = {
+    herb:     { icon: '🌿', name: '허브' },
+    water:    { icon: '💧', name: '물' },
+    fire:     { icon: '🔥', name: '불꽃' },
+    mushroom: { icon: '🍄', name: '버섯' },
+    bone:     { icon: '🦴', name: '뼛가루' },
+    stardust: { icon: '✨', name: '별가루' },
+  };
+
+  // 조합 레시피: 재료 id를 정렬해서 '+'로 이은 문자열이 키
+  const RECIPES = {
+    [comboKey(['herb', 'water'])]:     { icon: '🧪', name: '치유 물약', desc: 'HP를 회복시켜주는 물약이다.' },
+    [comboKey(['bone', 'fire'])]:      { icon: '💥', name: '화염탄',   desc: '적에게 큰 피해를 입히는 폭탄이다.' },
+    [comboKey(['mushroom', 'water'])]: { icon: '☠️', name: '독 물약',  desc: '마시면 위험할 것 같다...' },
+    [comboKey(['stardust', 'water'])]: { icon: '🔮', name: '마나 물약', desc: 'MP를 회복시켜주는 물약이다.' },
+    [comboKey(['fire', 'herb'])]:      { icon: '🖤', name: '탄 재',    desc: '허브가 타버렸다... 실패작.' },
+    [comboKey(['bone', 'stardust', 'water'])]: { icon: '👑', name: '전설의 영약', desc: '세 재료가 만나 전설의 물약이 되었다!' },
+  };
+
+  function comboKey(ids) {
+    return [...ids].sort().join('+');
+  }
+
+  let cauldronSlots = []; // 현재 항아리에 든 재료 id 배열 (최대 3)
+  let els = {};
+  let dragSourceId = null;
+  const discovered = new Set(); // 조합에 성공해서 도감에 등록된 레시피 key
+  // 실제 사이트에 넣을 땐, 새로고침해도 도감이 유지되도록
+  // localStorage.getItem('alchemy-discovered') 등으로 불러오고 저장하는 걸 추천해요.
+  const recipeList = Object.entries(RECIPES); // [key, recipe][] — 도감에 표시할 전체 목록
+
+  function findEmptySlotIndex() {
+    for (let i = 0; i < 3; i++) {
+      if (cauldronSlots[i] === undefined) return i;
+    }
+    return -1;
+  }
+
+  function addToCauldron(ingredientId) {
+    const idx = findEmptySlotIndex();
+    if (idx === -1) return; // 항아리가 꽉 참
+    cauldronSlots[idx] = ingredientId;
+    renderCauldron();
+  }
+
+  function removeFromCauldron(slotIndex) {
+    delete cauldronSlots[slotIndex];
+    cauldronSlots = cauldronSlots.filter((v) => v !== undefined); // 앞으로 당겨 정리
+    renderCauldron();
+  }
+
+  function renderCauldron() {
+    const slotEls = els.cauldronSlots.querySelectorAll('.slot');
+    slotEls.forEach((slotEl, i) => {
+      const id = cauldronSlots[i];
+      if (id) {
+        slotEl.classList.add('filled');
+        slotEl.textContent = INGREDIENTS[id].icon;
+        slotEl.setAttribute('aria-label', `${INGREDIENTS[id].name} 빼기`);
+      } else {
+        slotEl.classList.remove('filled');
+        slotEl.textContent = '';
+        slotEl.removeAttribute('aria-label');
+      }
+    });
+    els.combineBtn.disabled = cauldronSlots.length < 2;
+  }
+
+  function showResult(result, isFail) {
+    els.resultBox.classList.toggle('fail', !!isFail);
+    els.resultBox.innerHTML = `
+      <span class="result-icon">${result.icon}</span>
+      <span class="result-name">${result.name}</span><br>
+      ${result.desc}
+    `;
+  }
+
+  function combine() {
+    if (cauldronSlots.length < 2) return;
+    const key = comboKey(cauldronSlots);
+    const recipe = RECIPES[key];
+
+    if (recipe) {
+      showResult(recipe, false);
+      if (!discovered.has(key)) {
+        discovered.add(key);
+        updateBookCount();
+      }
+    } else {
+      showResult({ icon: '💨', name: '???', desc: '알 수 없는 물질이 만들어졌다... 다른 조합을 시도해보세요.' }, true);
+    }
+
+    cauldronSlots = [];
+    renderCauldron();
+  }
+
+  function updateBookCount() {
+    const text = `${discovered.size}/${recipeList.length}`;
+    els.bookCountInline.textContent = text;
+    els.bookProgress.textContent = `${discovered.size} / ${recipeList.length} 발견`;
+  }
+
+  function renderBook() {
+    els.bookGrid.innerHTML = '';
+    recipeList.forEach(([key, recipe]) => {
+      const isKnown = discovered.has(key);
+      const entry = document.createElement('div');
+      entry.className = 'book-entry' + (isKnown ? '' : ' locked');
+      entry.innerHTML = isKnown
+        ? `<span class="book-icon">${recipe.icon}</span>
+           <span class="book-name">${recipe.name}</span>
+           <span class="book-desc">${recipe.desc}</span>`
+        : `<span class="book-icon">❓</span>
+           <span class="book-name">???</span>
+           <span class="book-desc">아직 발견하지 못한 조합</span>`;
+      els.bookGrid.appendChild(entry);
+    });
+    updateBookCount();
+  }
+
+  function openBook() {
+    renderBook();
+    els.bookOverlay.classList.add('open');
+  }
+
+  function closeBook() {
+    els.bookOverlay.classList.remove('open');
+  }
+
+  function bindShelfDrag() {
+    els.shelfItems.forEach((item) => {
+      item.addEventListener('dragstart', (e) => {
+        dragSourceId = item.dataset.id;
+        item.classList.add('dragging');
+        e.dataTransfer.setData('text/plain', item.dataset.id);
+        e.dataTransfer.effectAllowed = 'copy';
+      });
+      item.addEventListener('dragend', () => {
+        item.classList.remove('dragging');
+        dragSourceId = null;
+      });
+      // 클릭(모바일 대응 포함) 으로도 추가 가능
+      item.addEventListener('click', () => addToCauldron(item.dataset.id));
+      item.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          addToCauldron(item.dataset.id);
+        }
+      });
+    });
+  }
+
+  function bindCauldronDrop() {
+    els.cauldron.addEventListener('dragover', (e) => {
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      els.cauldron.classList.add('drag-over');
+    });
+    els.cauldron.addEventListener('dragleave', () => {
+      els.cauldron.classList.remove('drag-over');
+    });
+    els.cauldron.addEventListener('drop', (e) => {
+      e.preventDefault();
+      els.cauldron.classList.remove('drag-over');
+      const id = e.dataTransfer.getData('text/plain') || dragSourceId;
+      if (id && INGREDIENTS[id]) addToCauldron(id);
+    });
+
+    // 슬롯 클릭 시 빼기
+    els.cauldronSlots.querySelectorAll('.slot').forEach((slotEl) => {
+      slotEl.addEventListener('click', () => {
+        const i = Number(slotEl.dataset.slot);
+        if (cauldronSlots[i]) removeFromCauldron(i);
+      });
+    });
+  }
+
+  function start() {
+    els = {
+      cauldron: document.getElementById('cauldron'),
+      cauldronSlots: document.getElementById('cauldron-slots'),
+      combineBtn: document.getElementById('combine-btn'),
+      resultBox: document.getElementById('result-box'),
+      shelfItems: document.querySelectorAll('.ingredient'),
+      bookOpenBtn: document.getElementById('book-open-btn'),
+      bookCloseBtn: document.getElementById('book-close-btn'),
+      bookOverlay: document.getElementById('book-overlay'),
+      bookGrid: document.getElementById('book-grid'),
+      bookProgress: document.getElementById('book-progress'),
+      bookCountInline: document.getElementById('book-count-inline'),
+    };
+    cauldronSlots = [];
+    renderCauldron();
+    bindShelfDrag();
+    bindCauldronDrop();
+    els.combineBtn.addEventListener('click', combine);
+
+    els.bookOpenBtn.addEventListener('click', openBook);
+    els.bookCloseBtn.addEventListener('click', closeBook);
+    els.bookOverlay.addEventListener('click', (e) => {
+      if (e.target === els.bookOverlay) closeBook(); // 어두운 배경 클릭 시 닫기
+    });
+
+    updateBookCount();
+  }
+
+  function stop() {
+    // 이 게임은 window/document 전역 리스너를 안 쓰므로 특별히 정리할 게 없음
+    // (fragment가 다시 열릴 때마다 DOM 자체가 새로 생성되기 때문)
+  }
+
+  return { start, stop };
+})();
+
+// 데모 파일 단독 실행용 (사이트에 넣을 땐 game-loader가 이 역할을 대신 함)
+window.Games.alchemy.start();
+</script>
+
+</body>
+</html>

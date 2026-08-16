@@ -1,0 +1,239 @@
+body {
+  background-color: rgb(96, 18, 91);
+}
+
+
+/* =========================
+   선반 전체
+========================= */
+
+.shelf-wrap {
+  /* position: relative; */
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  height: 800px;
+
+  box-sizing: border-box;
+
+  container-type: inline-size;
+  container-name: shelf;
+
+  /* 툴팁이 밖으로 나올 수 있게 */
+  overflow: visible;
+  position: fixed;
+  right: 0px;
+  top: 0px;
+
+  background-color: #120d1c;
+
+  /* margin-left: 800px; */
+}
+
+
+/* =========================
+   재료 그리드
+========================= */
+
+.shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 0;
+
+  width: 100%;
+  height: 100%;
+
+  overflow-y: auto;
+  overflow-x: hidden;
+
+  background-color: #181122;
+  border: #64489c  3px solid;
+
+  /* Firefox */
+  scrollbar-width: thin;
+  scrollbar-color: #8b5cf6 #21182e;
+}
+
+
+/* Chrome / Edge / Safari */
+
+.shelf-grid::-webkit-scrollbar {
+  width: 6px;
+}
+
+.shelf-grid::-webkit-scrollbar-button {
+  display: none;
+  width: 0;
+  height: 0;
+}
+
+.shelf-grid::-webkit-scrollbar-track {
+  background: #21182e;
+}
+
+.shelf-grid::-webkit-scrollbar-thumb {
+  background: #8b5cf6;
+  border-radius: 999px;
+}
+
+.shelf-grid::-webkit-scrollbar-thumb:hover {
+  background: #a78bfa;
+}
+
+
+/* =========================
+   재료
+========================= */
+
+.ingredient {
+  position: relative;
+
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: center;
+
+  aspect-ratio: 1 / 1;
+
+  min-width: 0;
+
+  margin: 0;
+  padding: 0;
+
+  background-color: #241936;
+
+  border-bottom: 5px solid #371f6d;
+
+  cursor: grab;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.ingredient:active {
+  cursor: grabbing;
+}
+
+
+/* =========================
+   아이콘
+========================= */
+
+.ingredient-icon {
+  display: block;
+
+  line-height: 1;
+
+  font-size: 13cqw;
+
+  padding: 4cqw;
+
+  aspect-ratio: 1 / 1;
+
+  box-sizing: content-box;
+
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+
+/* =========================
+   이름
+========================= */
+
+.ingredient-name {
+  color: #eee6ff;
+
+  font-size: 12px;
+
+  line-height: 1;
+
+  margin-top: -2px;
+
+  white-space: nowrap;
+
+  user-select: none;
+}
+
+
+/* =========================
+   툴팁
+========================= */
+
+.ingredient-tooltip {
+  position: absolute;
+
+  width: max-content;
+  max-width: 180px;
+
+  padding: 8px 10px;
+
+  background-color: #21182e;
+
+  border: 1px solid #8b5cf6;
+  border-radius: 6px;
+
+  color: #eee6ff;
+
+  font-size: 11px;
+  line-height: 1.4;
+
+  text-align: center;
+
+  box-shadow:
+    0 4px 15px rgba(0, 0, 0, 0.4);
+
+  opacity: 0;
+  visibility: hidden;
+
+  pointer-events: none;
+
+  z-index: 9999;
+
+  transition:
+    opacity 0.15s ease,
+    transform 0.15s ease;
+}
+
+.ingredient-tooltip.show {
+  opacity: 1;
+  visibility: visible;
+}
+
+
+/* =========================
+   직접 드래그되는 아이콘
+========================= */
+
+.drag-ghost {
+  position: fixed;
+
+  z-index: 99999;
+
+  width: 40px;
+  height: 40px;
+
+  display: flex;
+  align-items: center;
+  justify-content: center;
+
+  font-size: 32px;
+  line-height: 1;
+
+  pointer-events: none;
+
+  user-select: none;
+  -webkit-user-select: none;
+
+  transform: translate(-50%, -50%);
+
+  opacity: 1;
+}
+
+.detail {
+  color: #ccc;
+  font-size: 14px;
+  margin-top: 40px;
+  margin-bottom: 80px;
+  padding-left: 14px;
+}
